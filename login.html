@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Iniciar sesión</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    background: linear-gradient(135deg, #4f46e5, #0ea5e9);
+  }
+  .card {
+    background: #fff;
+    width: 360px;
+    max-width: 90vw;
+    padding: 36px 32px;
+    border-radius: 16px;
+    box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+  }
+  .card h1 {
+    margin: 0 0 8px;
+    font-size: 22px;
+    text-align: center;
+    color: #1e293b;
+  }
+  .card p.sub {
+    margin: 0 0 24px;
+    text-align: center;
+    color: #64748b;
+    font-size: 14px;
+  }
+  label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: #334155;
+    margin-bottom: 6px;
+  }
+  .field {
+    margin-bottom: 18px;
+  }
+  input[type="email"],
+  input[type="password"],
+  input[type="text"],
+  select {
+    width: 100%;
+    padding: 11px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 14px;
+    outline: none;
+    transition: border-color .15s;
+    background: #fff;
+    font-family: inherit;
+  }
+  input:focus, select:focus {
+    border-color: #4f46e5;
+    box-shadow: 0 0 0 3px rgba(79,70,229,0.15);
+  }
+  .account-type {
+    display: flex;
+    gap: 10px;
+  }
+  .account-type label {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-weight: 400;
+    font-size: 13px;
+    cursor: pointer;
+    margin-bottom: 0;
+  }
+  .account-type input { width: auto; }
+  .account-type label.active {
+    border-color: #4f46e5;
+    background: #eef2ff;
+    color: #4f46e5;
+    font-weight: 600;
+  }
+  .badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: #fef3c7;
+    color: #92400e;
+    margin-bottom: 14px;
+  }
+  button {
+    width: 100%;
+    padding: 12px;
+    border: none;
+    border-radius: 8px;
+    background: #4f46e5;
+    color: #fff;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    margin-top: 6px;
+    transition: background .15s;
+  }
+  button:hover { background: #4338ca; }
+  button.secondary {
+    background: #fff;
+    color: #4f46e5;
+    border: 1px solid #c7d2fe;
+    margin-top: 10px;
+  }
+  button.secondary:hover { background: #eef2ff; }
+  .msg {
+    margin-top: 16px;
+    font-size: 13px;
+    text-align: center;
+    min-height: 18px;
+  }
+  .msg.ok { color: #16a34a; }
+  .msg.err { color: #dc2626; }
+  .hint {
+    margin-top: 22px;
+    font-size: 12px;
+    color: #94a3b8;
+    text-align: center;
+  }
+  .hidden { display: none !important; }
+  .link {
+    text-align: center;
+    margin-top: 14px;
+    font-size: 13px;
+    color: #4f46e5;
+    cursor: pointer;
+    text-decoration: underline;
+  }
+
+  /* Panel tras iniciar sesión */
+  .dashboard { text-align: center; }
+  .avatar {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    background: #eef2ff;
+    color: #4f46e5;
+    font-size: 28px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 16px;
+  }
+  .dashboard h1 { margin-bottom: 4px; }
+  .dashboard p.email { color: #64748b; font-size: 14px; margin-bottom: 24px; }
+  .stat-row {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 22px;
+  }
+  .stat {
+    flex: 1;
+    background: #f8fafc;
+    border-radius: 10px;
+    padding: 12px 8px;
+  }
+  .stat .n { font-size: 18px; font-weight: 700; color: #1e293b; }
+  .stat .l { font-size: 11px; color: #94a3b8; }
+  .note-box {
+    text-align: left;
+    background: #f8fafc;
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 18px;
+    font-size: 13px;
+    color: #475569;
+  }
+
+  /* Lista de tareas */
+  .todo-section { text-align: left; margin-bottom: 18px; }
+  .todo-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    gap: 8px;
+  }
+  .todo-header h2 { font-size: 14px; color: #334155; margin: 0; }
+  .todo-count { font-size: 12px; color: #94a3b8; white-space: nowrap; }
+  .todo-sort {
+    width: auto;
+    padding: 5px 8px;
+    font-size: 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    margin-bottom: 10px;
+  }
+  .todo-add {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .todo-add input {
+    flex: 1;
+    padding: 9px 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 13px;
+    outline: none;
+  }
+  .todo-add input:focus {
+    border-color: #4f46e5;
+    box-shadow: 0 0 0 3px rgba(79,70,229,0.15);
+  }
+  .todo-add button {
+    width: auto;
+    padding: 9px 14px;
+    margin-top: 0;
+    font-size: 13px;
+  }
+  .todo-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-height: 180px;
+    overflow-y: auto;
+  }
+  .todo-list li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 4px;
+    border-bottom: 1px solid #f1f5f9;
+    font-size: 14px;
+  }
+  .todo-list li:last-child { border-bottom: none; }
+  .todo-list li input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    accent-color: #4f46e5;
+  }
+  .todo-list li span {
+    flex: 1;
+    color: #334155;
+    word-break: break-word;
+  }
+  .todo-list li.done span {
+    text-decoration: line-through;
+    color: #94a3b8;
+  }
+  .todo-list li .del,
+  .todo-list li .edit {
+    width: auto;
+    background: none;
+    border: none;
+    color: #cbd5e1;
+    font-size: 15px;
+    cursor: pointer;
+    padding: 2px 6px;
+    margin: 0;
+    flex-shrink: 0;
+  }
+  .todo-list li .del:hover { color: #dc2626; }
+  .todo-list li .edit:hover { color: #4f46e5; }
+  .todo-list li input.edit-input {
+    flex: 1;
+    padding: 4px 6px;
+    font-size: 14px;
+    border: 1px solid #4f46e5;
+    border-radius: 6px;
+  }
+  .todo-empty {
+    text-align: center;
+    color: #94a3b8;
+    font-size: 13px;
+    padding: 10px 0;
+  }
+
+  /* Cuentas de niño/a (vista de adulto) */
+  .kids-section { text-align: left; margin-bottom: 20px; }
+  .kids-section h2 { font-size: 14px; color: #334155; margin: 0 0 10px; }
+  .kids-list { list-style: none; margin: 0; padding: 0; }
+  .kids-list li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 12px;
+    background: #f8fafc;
+    border-radius: 8px;
+    margin-bottom: 8px;
+    font-size: 13px;
+  }
+  .kids-list li .kid-name { font-weight: 600; color: #1e293b; }
+  .kids-list li .kid-email { color: #94a3b8; font-size: 12px; display: block; }
+  .kids-list li button {
+    width: auto;
+    padding: 7px 12px;
+    font-size: 12px;
+    margin: 0;
+    flex-shrink: 0;
+  }
+
+  /* Cambiar contraseña */
+  .section-divider {
+    border: none;
+    border-top: 1px solid #f1f5f9;
+    margin: 18px 0;
+  }
+  .change-pass { text-align: left; }
+  .change-pass h2 { font-size: 14px; color: #334155; margin: 0 0 10px; }
+  .toggle-pass {
+    font-size: 13px;
+    color: #4f46e5;
+    cursor: pointer;
+    text-decoration: underline;
+    text-align: left;
+    margin-bottom: 0;
+  }
+</style>
+</head>
+<body>
+
+  <!-- PANTALLA 1: LOGIN -->
+  <div class="card" id="loginCard">
+    <h1>Iniciar sesión</h1>
+    <form id="loginForm">
+      <div class="field">
+        <label for="loginEmail">Correo electrónico</label>
+        <input type="email" id="loginEmail" required placeholder="tucorreo@ejemplo.com" autocomplete="username">
+      </div>
+      <div class="field">
+        <label for="loginPassword">Contraseña</label>
+        <input type="password" id="loginPassword" required placeholder="••••••••" autocomplete="current-password">
+      </div>
+      <button type="submit">Entrar</button>
+      <p id="loginMsg" class="msg"></p>
+    </form>
+    <p class="link" id="goToRegister">¿No tienes cuenta? Crear una</p>
+  </div>
+
+  <!-- PANTALLA 2: REGISTRO -->
+  <div class="card hidden" id="registerCard">
+    <h1>Crear cuenta</h1>
+    <p class="sub">Se guarda solo en este navegador (localStorage)</p>
+    <form id="registerForm">
+      <div class="field">
+        <label for="registerName">Nombre</label>
+        <input type="text" id="registerName" required placeholder="Tu nombre">
+      </div>
+      <div class="field">
+        <label for="registerEmail">Correo electrónico</label>
+        <input type="email" id="registerEmail" required placeholder="tucorreo@ejemplo.com" autocomplete="email">
+      </div>
+      <div class="field">
+        <label for="registerPassword">Contraseña</label>
+        <input type="password" id="registerPassword" required placeholder="Mínimo 6 caracteres" autocomplete="new-password">
+      </div>
+      <div class="field">
+        <label>Tipo de cuenta</label>
+        <div class="account-type">
+          <label id="labelAdulto"><input type="radio" name="accountType" value="adulto" checked> Adulto</label>
+          <label id="labelNino"><input type="radio" name="accountType" value="nino"> Niño/a</label>
+        </div>
+      </div>
+      <button type="submit">Crear cuenta</button>
+      <p id="registerMsg" class="msg"></p>
+    </form>
+    <p class="link" id="goToLogin">Ya tengo cuenta, iniciar sesión</p>
+  </div>
+
+  <!-- PANTALLA 3: PANEL (tras iniciar sesión) -->
+  <div class="card hidden" id="dashboardCard">
+    <div class="dashboard">
+      <div class="avatar" id="avatarInitial">?</div>
+      <span class="badge hidden" id="childBadge">👶 Cuenta de niño/a</span>
+      <h1 id="welcomeName">¡Hola!</h1>
+      <p class="email" id="welcomeEmail">correo@ejemplo.com</p>
+
+      <div class="stat-row">
+        <div class="stat"><div class="n" id="statDays">0</div><div class="l">días registrado</div></div>
+        <div class="stat"><div class="n" id="statLogins">0</div><div class="l">inicios de sesión</div></div>
+      </div>
+
+      <div class="kids-section hidden" id="kidsSection">
+        <h2>Cuentas de niño/a</h2>
+        <ul class="kids-list" id="kidsList"></ul>
+        <p class="todo-empty hidden" id="kidsEmpty">No hay cuentas de niño/a creadas.</p>
+      </div>
+
+      <div class="todo-section">
+        <div class="todo-header">
+          <h2 id="todoHeading">Mis tareas</h2>
+          <span class="todo-count" id="todoCount">0 pendientes</span>
+        </div>
+        <p class="link hidden" id="backToMyTodos" style="text-align:left;margin:-6px 0 10px;">← Volver a mis tareas</p>
+        <form class="todo-add" id="todoForm">
+          <input type="text" id="todoInput" placeholder="Añadir tarea..." required>
+          <button type="submit">Añadir</button>
+        </form>
+        <select class="todo-sort" id="todoSort">
+          <option value="recent">Más reciente primero</option>
+          <option value="pending">Pendientes primero</option>
+          <option value="az">De la A a la Z</option>
+        </select>
+        <ul class="todo-list" id="todoList"></ul>
+        <p class="todo-empty hidden" id="todoEmpty">No tienes tareas todavía.</p>
+      </div>
+
+      <hr class="section-divider">
+
+      <div id="passSection">
+        <p class="toggle-pass" id="togglePass">Cambiar contraseña</p>
+        <form class="change-pass hidden" id="changePassForm">
+          <div class="field">
+            <label for="currentPass">Contraseña actual</label>
+            <input type="password" id="currentPass" required>
+          </div>
+          <div class="field">
+            <label for="newPass">Nueva contraseña</label>
+            <input type="password" id="newPass" required placeholder="Mínimo 6 caracteres">
+          </div>
+          <div class="field">
+            <label for="newPass2">Repetir nueva contraseña</label>
+            <input type="password" id="newPass2" required>
+          </div>
+          <button type="submit">Guardar nueva contraseña</button>
+          <p id="changePassMsg" class="msg"></p>
+        </form>
+      </div>
+      <p class="note-box hidden" id="passLockedNote">🔒 Las cuentas de niño/a no pueden cambiar la contraseña. Pídeselo a un adulto.</p>
+
+      <button class="secondary" id="logoutBtn">Cerrar sesión</button>
+    </div>
+  </div>
+
+<script>
+  const USERS_KEY = "demoUsers";
+  const SESSION_KEY = "demoSession";
+  const TODOS_KEY = "demoTodos";
+  const MAX_CHILD_TODOS = 5;
+  let currentEmail = null;
+  let currentIsChild = false;
+  let viewingChildEmail = null;
+
+  function activeEmail() {
+    return viewingChildEmail || currentEmail;
+  }
+
+  function getUsers() {
+    const raw = localStorage.getItem(USERS_KEY);
+    return raw ? JSON.parse(raw) : {};
+  }
+  function saveUsers(users) {
+    localStorage.setItem(USERS_KEY, JSON.stringify(users));
+  }
+
+  const loginCard = document.getElementById("loginCard");
+  const registerCard = document.getElementById("registerCard");
+  const dashboardCard = document.getElementById("dashboardCard");
+
+  function showCard(card) {
+    [loginCard, registerCard, dashboardCard].forEach(c => c.classList.add("hidden"));
+    card.classList.remove("hidden");
+  }
+
+  document.getElementById("goToRegister").addEventListener("click", () => showCard(registerCard));
+  document.getElementById("goToLogin").addEventListener("click", () => showCard(loginCard));
+
+  // Registro
+  document.getElementById("registerForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    const name = document.getElementById("registerName").value.trim();
+    const email = document.getElementById("registerEmail").value.trim().toLowerCase();
+    const password = document.getElementById("registerPassword").value;
+    const msg = document.getElementById("registerMsg");
+
+    if (password.length < 6) {
+      msg.textContent = "La contraseña debe tener al menos 6 caracteres.";
+      msg.className = "msg err";
+      return;
+    }
+
+    const accountType = document.querySelector('input[name="accountType"]:checked').value;
+
+    const users = getUsers();
+    if (users[email]) {
+      msg.textContent = "Ya existe una cuenta con ese correo.";
+      msg.className = "msg err";
+      return;
+    }
+
+    users[email] = { name, password, accountType, createdAt: Date.now(), logins: 0 };
+    saveUsers(users);
+
+    msg.textContent = "Cuenta creada. Ya puedes iniciar sesión.";
+    msg.className = "msg ok";
+    document.getElementById("registerForm").reset();
+    setTimeout(() => {
+      msg.textContent = "";
+      showCard(loginCard);
+    }, 1200);
+  });
+
+  // Login
+  document.getElementById("loginForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    const email = document.getElementById("loginEmail").value.trim().toLowerCase();
+    const password = document.getElementById("loginPassword").value;
+    const msg = document.getElementById("loginMsg");
+
+    const users = getUsers();
+    const user = users[email];
+
+    if (user && user.password === password) {
+      user.logins = (user.logins || 0) + 1;
+      saveUsers(users);
+      msg.textContent = "";
+      enterDashboard(email, user);
+    } else {
+      msg.textContent = "Correo o contraseña incorrectos.";
+      msg.className = "msg err";
+    }
+  });
+
+  function enterDashboard(email, user) {
+    currentEmail = email;
+    viewingChildEmail = null;
+    const name = user.name || email.split("@")[0];
+    document.getElementById("avatarInitial").textContent = name.charAt(0).toUpperCase();
+    document.getElementById("welcomeName").textContent = "¡Hola, " + name + "!";
+    document.getElementById("welcomeEmail").textContent = email;
+
+    currentIsChild = user.accountType === "nino";
+    document.getElementById("childBadge").classList.toggle("hidden", !currentIsChild);
+    document.getElementById("passSection").classList.toggle("hidden", currentIsChild);
+    document.getElementById("passLockedNote").classList.toggle("hidden", !currentIsChild);
+    document.getElementById("kidsSection").classList.toggle("hidden", currentIsChild);
+
+    const days = Math.max(0, Math.floor((Date.now() - user.createdAt) / (1000 * 60 * 60 * 24)));
+    document.getElementById("statDays").textContent = days;
+    document.getElementById("statLogins").textContent = user.logins;
+
+    document.getElementById("changePassForm").classList.add("hidden");
+    document.getElementById("changePassForm").reset();
+    document.getElementById("changePassMsg").textContent = "";
+    document.getElementById("todoSort").value = "recent";
+
+    if (!currentIsChild) renderKidsList();
+    document.getElementById("todoHeading").textContent = "Mis tareas";
+    document.getElementById("backToMyTodos").classList.add("hidden");
+
+    renderTodos();
+    showCard(dashboardCard);
+  }
+
+  document.getElementById("logoutBtn").addEventListener("click", function () {
+    document.getElementById("loginForm").reset();
+    currentEmail = null;
+    viewingChildEmail = null;
+    showCard(loginCard);
+  });
+
+  // Vista de adulto: cuentas de niño/a y sus tareas
+  function renderKidsList() {
+    const users = getUsers();
+    const list = document.getElementById("kidsList");
+    const empty = document.getElementById("kidsEmpty");
+    list.innerHTML = "";
+
+    const kids = Object.entries(users).filter(([, u]) => u.accountType === "nino");
+
+    if (kids.length === 0) {
+      empty.classList.remove("hidden");
+      return;
+    }
+    empty.classList.add("hidden");
+
+    kids.forEach(([kidEmail, kidUser]) => {
+      const li = document.createElement("li");
+
+      const info = document.createElement("div");
+      const nameEl = document.createElement("span");
+      nameEl.className = "kid-name";
+      nameEl.textContent = kidUser.name || kidEmail;
+      const emailEl = document.createElement("span");
+      emailEl.className = "kid-email";
+      emailEl.textContent = kidEmail;
+      info.appendChild(nameEl);
+      info.appendChild(emailEl);
+
+      const viewBtn = document.createElement("button");
+      viewBtn.type = "button";
+      viewBtn.textContent = "Ver tareas";
+      viewBtn.addEventListener("click", () => {
+        viewingChildEmail = kidEmail;
+        document.getElementById("todoHeading").textContent =
+          "Tareas de " + (kidUser.name || kidEmail) + " 👶";
+        document.getElementById("backToMyTodos").classList.remove("hidden");
+        document.getElementById("todoSort").value = "recent";
+        renderTodos();
+      });
+
+      li.appendChild(info);
+      li.appendChild(viewBtn);
+      list.appendChild(li);
+    });
+  }
+
+  document.getElementById("backToMyTodos").addEventListener("click", function () {
+    viewingChildEmail = null;
+    document.getElementById("todoHeading").textContent = "Mis tareas";
+    this.classList.add("hidden");
+    document.getElementById("todoSort").value = "recent";
+    renderTodos();
+  });
+
+  // Resaltar el tipo de cuenta elegido en el registro
+  document.querySelectorAll('input[name="accountType"]').forEach(radio => {
+    radio.addEventListener("change", () => {
+      document.getElementById("labelAdulto").classList.toggle("active", radio.value === "adulto");
+      document.getElementById("labelNino").classList.toggle("active", radio.value === "nino");
+    });
+  });
+  document.getElementById("labelAdulto").classList.add("active");
+
+  // Cambiar contraseña
+  document.getElementById("togglePass").addEventListener("click", function () {
+    document.getElementById("changePassForm").classList.toggle("hidden");
+  });
+
+  document.getElementById("changePassForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    const current = document.getElementById("currentPass").value;
+    const next = document.getElementById("newPass").value;
+    const next2 = document.getElementById("newPass2").value;
+    const msg = document.getElementById("changePassMsg");
+
+    const users = getUsers();
+    const user = users[currentEmail];
+
+    if (current !== user.password) {
+      msg.textContent = "La contraseña actual no es correcta.";
+      msg.className = "msg err";
+      return;
+    }
+    if (next.length < 6) {
+      msg.textContent = "La nueva contraseña debe tener al menos 6 caracteres.";
+      msg.className = "msg err";
+      return;
+    }
+    if (next !== next2) {
+      msg.textContent = "Las dos contraseñas nuevas no coinciden.";
+      msg.className = "msg err";
+      return;
+    }
+
+    user.password = next;
+    saveUsers(users);
+    msg.textContent = "Contraseña actualizada correctamente.";
+    msg.className = "msg ok";
+    this.reset();
+  });
+
+  // Tareas (independientes por usuario)
+  function getAllTodos() {
+    const raw = localStorage.getItem(TODOS_KEY);
+    return raw ? JSON.parse(raw) : {};
+  }
+  function saveAllTodos(all) {
+    localStorage.setItem(TODOS_KEY, JSON.stringify(all));
+  }
+  function getMyTodos() {
+    const all = getAllTodos();
+    return all[activeEmail()] || [];
+  }
+  function saveMyTodos(todos) {
+    const all = getAllTodos();
+    all[activeEmail()] = todos;
+    saveAllTodos(all);
+  }
+
+  function sortedTodos(todos) {
+    const sortBy = document.getElementById("todoSort").value;
+    const copy = todos.map((t, originalIndex) => ({ ...t, originalIndex }));
+
+    if (sortBy === "pending") {
+      copy.sort((a, b) => Number(a.done) - Number(b.done));
+    } else if (sortBy === "az") {
+      copy.sort((a, b) => a.text.localeCompare(b.text, "es", { sensitivity: "base" }));
+    } else {
+      copy.sort((a, b) => b.originalIndex - a.originalIndex); // más reciente primero
+    }
+    return copy;
+  }
+
+  function renderTodos() {
+    const todos = getMyTodos();
+    const list = document.getElementById("todoList");
+    const empty = document.getElementById("todoEmpty");
+    const count = document.getElementById("todoCount");
+    list.innerHTML = "";
+
+    const pending = todos.filter(t => !t.done).length;
+    count.textContent = pending + " pendiente" + (pending === 1 ? "" : "s") + " de " + todos.length;
+
+    if (todos.length === 0) {
+      empty.classList.remove("hidden");
+      return;
+    }
+    empty.classList.add("hidden");
+
+    sortedTodos(todos).forEach((todo) => {
+      const index = todo.originalIndex;
+      const li = document.createElement("li");
+      if (todo.done) li.classList.add("done");
+
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.checked = todo.done;
+      checkbox.addEventListener("change", () => {
+        const current = getMyTodos();
+        current[index].done = checkbox.checked;
+        saveMyTodos(current);
+        renderTodos();
+      });
+
+      const span = document.createElement("span");
+      span.textContent = todo.text;
+
+      const editBtn = document.createElement("button");
+      editBtn.type = "button";
+      editBtn.className = "edit";
+      editBtn.textContent = "✎";
+      editBtn.addEventListener("click", () => {
+        const editInput = document.createElement("input");
+        editInput.type = "text";
+        editInput.className = "edit-input";
+        editInput.value = todo.text;
+        li.replaceChild(editInput, span);
+        editInput.focus();
+        editInput.select();
+
+        function saveEdit() {
+          const newText = editInput.value.trim();
+          if (newText) {
+            const current = getMyTodos();
+            current[index].text = newText;
+            saveMyTodos(current);
+          }
+          renderTodos();
+        }
+        editInput.addEventListener("blur", saveEdit);
+        editInput.addEventListener("keydown", (ev) => {
+          if (ev.key === "Enter") editInput.blur();
+          if (ev.key === "Escape") renderTodos();
+        });
+      });
+
+      li.appendChild(checkbox);
+      li.appendChild(span);
+      li.appendChild(editBtn);
+
+      const restrictAsChild = currentIsChild && !viewingChildEmail;
+      if (!restrictAsChild) {
+        const del = document.createElement("button");
+        del.type = "button";
+        del.className = "del";
+        del.textContent = "✕";
+        del.addEventListener("click", () => {
+          const current = getMyTodos();
+          current.splice(index, 1);
+          saveMyTodos(current);
+          renderTodos();
+        });
+        li.appendChild(del);
+      }
+
+      list.appendChild(li);
+    });
+  }
+
+  document.getElementById("todoForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    const input = document.getElementById("todoInput");
+    const text = input.value.trim();
+    if (!text) return;
+
+    const todos = getMyTodos();
+    const restrictAsChild = currentIsChild && !viewingChildEmail;
+
+    if (restrictAsChild && todos.length >= MAX_CHILD_TODOS) {
+      document.getElementById("todoCount").textContent =
+        "Límite de " + MAX_CHILD_TODOS + " tareas alcanzado. Completa alguna antes de añadir más.";
+      return;
+    }
+
+    todos.push({ text, done: false });
+    saveMyTodos(todos);
+    input.value = "";
+    renderTodos();
+  });
+
+  document.getElementById("todoSort").addEventListener("change", renderTodos);
+</script>
+</body>
+</html>
