@@ -133,13 +133,29 @@
     text-align: center;
   }
   .hidden { display: none !important; }
-  .link {
-    text-align: center;
-    margin-top: 14px;
+  /* Enlaces de texto: son <button> para poder usarlos con el teclado */
+  button.link,
+  button.toggle-pass {
+    display: block;
+    width: fit-content;
+    background: none;
+    border: none;
+    border-radius: 4px;
+    padding: 0;
+    margin: 14px auto 0;
+    font-family: inherit;
     font-size: 13px;
+    font-weight: 400;
     color: #4f46e5;
     cursor: pointer;
     text-decoration: underline;
+  }
+  button.link:hover,
+  button.toggle-pass:hover { background: none; color: #4338ca; }
+  button.link:focus-visible,
+  button.toggle-pass:focus-visible {
+    outline: 2px solid #4f46e5;
+    outline-offset: 2px;
   }
 
   /* Panel tras iniciar sesión */
@@ -193,6 +209,8 @@
   }
   .todo-header h2 { font-size: 14px; color: #334155; margin: 0; }
   .todo-count { font-size: 12px; color: #94a3b8; white-space: nowrap; }
+  .todo-msg { font-size: 12px; color: #dc2626; margin: -4px 0 10px; }
+  .todo-msg:empty { display: none; }
   .todo-sort {
     width: auto;
     padding: 5px 8px;
@@ -299,7 +317,6 @@
     font-size: 13px;
   }
   .kids-list li .kid-name { font-weight: 600; color: #1e293b; }
-  .kids-list li .kid-email { color: #94a3b8; font-size: 12px; display: block; }
   .kid-actions { display: flex; gap: 6px; flex-shrink: 0; }
   .kids-list li button {
     width: auto;
@@ -323,14 +340,7 @@
   }
   .change-pass { text-align: left; }
   .change-pass h2 { font-size: 14px; color: #334155; margin: 0 0 10px; }
-  .toggle-pass {
-    font-size: 13px;
-    color: #4f46e5;
-    cursor: pointer;
-    text-decoration: underline;
-    text-align: left;
-    margin-bottom: 0;
-  }
+  button.toggle-pass { margin: 0; }
 </style>
 </head>
 <body>
@@ -350,7 +360,7 @@
       <button type="submit">Entrar</button>
       <p id="loginMsg" class="msg"></p>
     </form>
-    <p class="link" id="goToRegister">¿No tienes cuenta? Crear una</p>
+    <button type="button" class="link" id="goToRegister">¿No tienes cuenta? Crear una</button>
   </div>
 
   <!-- PANTALLA 2: REGISTRO -->
@@ -380,7 +390,7 @@
       <button type="submit">Crear cuenta</button>
       <p id="registerMsg" class="msg"></p>
     </form>
-    <p class="link" id="goToLogin">Ya tengo cuenta, iniciar sesión</p>
+    <button type="button" class="link" id="goToLogin">Ya tengo cuenta, iniciar sesión</button>
   </div>
 
   <!-- PANTALLA 3: PANEL (tras iniciar sesión) -->
@@ -405,9 +415,10 @@
       <div class="todo-section">
         <div class="todo-header">
           <h2 id="todoHeading">Mis tareas</h2>
-          <span class="todo-count" id="todoCount">0 pendientes</span>
+          <span class="todo-count" id="todoCount">0 pendientes de 0</span>
         </div>
-        <p class="link hidden" id="backToMyTodos" style="text-align:left;margin:-6px 0 10px;">← Volver a mis tareas</p>
+        <button type="button" class="link hidden" id="backToMyTodos" style="margin:-6px 0 10px;">← Volver a mis tareas</button>
+        <p class="todo-msg" id="todoMsg" role="alert"></p>
         <form class="todo-add" id="todoForm">
           <input type="text" id="todoInput" placeholder="Añadir tarea..." required>
           <button type="submit">Añadir</button>
@@ -424,7 +435,7 @@
       <hr class="section-divider">
 
       <div id="passSection">
-        <p class="toggle-pass" id="togglePass">Cambiar contraseña</p>
+        <button type="button" class="toggle-pass" id="togglePass" aria-expanded="false" aria-controls="changePassForm">Cambiar contraseña</button>
         <form class="change-pass hidden" id="changePassForm">
           <div class="field">
             <label for="currentPass">Contraseña actual</label>
@@ -450,7 +461,6 @@
 
 <script>
   const USERS_KEY = "demoUsers";
-  const SESSION_KEY = "demoSession";
   const TODOS_KEY = "demoTodos";
   const MAX_CHILD_TODOS = 5;
   let currentEmail = null;
@@ -468,9 +478,22 @@
 
   // Los usuarios se guardan como lista: varias cuentas (p.ej. padre e hijo/a)
   // pueden compartir el mismo correo, cada una con su propio id.
+  // Lee un valor JSON de localStorage; si falta o está corrupto, devuelve el
+  // valor por defecto en vez de romper la app.
+  function readJSON(key, fallback) {
+    const raw = localStorage.getItem(key);
+    if (!raw) return fallback;
+    try {
+      return JSON.parse(raw);
+    } catch (err) {
+      console.warn("Datos corruptos en localStorage (" + key + "), se ignoran.", err);
+      return fallback;
+    }
+  }
+
   function getUsers() {
-    const raw = localStorage.getItem(USERS_KEY);
-    return raw ? JSON.parse(raw) : [];
+    const users = readJSON(USERS_KEY, []);
+    return Array.isArray(users) ? users : [];
   }
   function saveUsers(users) {
     localStorage.setItem(USERS_KEY, JSON.stringify(users));
@@ -479,13 +502,10 @@
   // Migración desde el formato anterior: los usuarios eran un objeto
   // { correo: usuario } y las tareas se guardaban por correo en vez de por id.
   function migrateLegacyData() {
-    const raw = localStorage.getItem(USERS_KEY);
-    if (!raw) return;
-    const stored = JSON.parse(raw);
-    if (Array.isArray(stored)) return;
+    const stored = readJSON(USERS_KEY, null);
+    if (!stored || typeof stored !== "object" || Array.isArray(stored)) return;
 
-    const todosRaw = localStorage.getItem(TODOS_KEY);
-    const oldTodos = todosRaw ? JSON.parse(todosRaw) : {};
+    const oldTodos = readJSON(TODOS_KEY, {});
     const newTodos = {};
     const users = Object.entries(stored).map(([email, u]) => {
       const id = makeId();
@@ -554,6 +574,7 @@
     msg.textContent = "Cuenta creada. Ya puedes iniciar sesión.";
     msg.className = "msg ok";
     document.getElementById("registerForm").reset();
+    highlightAccountType();
     setTimeout(() => {
       msg.textContent = "";
       showCard(loginCard);
@@ -600,7 +621,7 @@
     document.getElementById("statDays").textContent = days;
     document.getElementById("statLogins").textContent = user.logins;
 
-    document.getElementById("changePassForm").classList.add("hidden");
+    setPassFormOpen(false);
     document.getElementById("changePassForm").reset();
     document.getElementById("changePassMsg").textContent = "";
     document.getElementById("todoSort").value = "recent";
@@ -643,11 +664,7 @@
       const nameEl = document.createElement("span");
       nameEl.className = "kid-name";
       nameEl.textContent = kidUser.name || kidUser.email;
-      const emailEl = document.createElement("span");
-      emailEl.className = "kid-email";
-      emailEl.textContent = kidUser.email;
       info.appendChild(nameEl);
-      info.appendChild(emailEl);
 
       const actions = document.createElement("div");
       actions.className = "kid-actions";
@@ -709,17 +726,24 @@
   });
 
   // Resaltar el tipo de cuenta elegido en el registro
+  // (se llama también tras reset(), que no dispara "change")
+  function highlightAccountType() {
+    const checked = document.querySelector('input[name="accountType"]:checked').value;
+    document.getElementById("labelAdulto").classList.toggle("active", checked === "adulto");
+    document.getElementById("labelNino").classList.toggle("active", checked === "nino");
+  }
   document.querySelectorAll('input[name="accountType"]').forEach(radio => {
-    radio.addEventListener("change", () => {
-      document.getElementById("labelAdulto").classList.toggle("active", radio.value === "adulto");
-      document.getElementById("labelNino").classList.toggle("active", radio.value === "nino");
-    });
+    radio.addEventListener("change", highlightAccountType);
   });
-  document.getElementById("labelAdulto").classList.add("active");
+  highlightAccountType();
 
   // Cambiar contraseña
+  function setPassFormOpen(open) {
+    document.getElementById("changePassForm").classList.toggle("hidden", !open);
+    document.getElementById("togglePass").setAttribute("aria-expanded", String(open));
+  }
   document.getElementById("togglePass").addEventListener("click", function () {
-    document.getElementById("changePassForm").classList.toggle("hidden");
+    setPassFormOpen(this.getAttribute("aria-expanded") !== "true");
   });
 
   document.getElementById("changePassForm").addEventListener("submit", function (e) {
@@ -732,6 +756,11 @@
     const users = getUsers();
     const user = users.find(u => u.id === currentUserId);
 
+    if (!user) {
+      msg.textContent = "Esta cuenta ya no existe. Vuelve a iniciar sesión.";
+      msg.className = "msg err";
+      return;
+    }
     if (current !== user.password) {
       msg.textContent = "La contraseña actual no es correcta.";
       msg.className = "msg err";
@@ -762,8 +791,8 @@
 
   // Tareas (independientes por usuario)
   function getAllTodos() {
-    const raw = localStorage.getItem(TODOS_KEY);
-    return raw ? JSON.parse(raw) : {};
+    const all = readJSON(TODOS_KEY, {});
+    return all && typeof all === "object" && !Array.isArray(all) ? all : {};
   }
   function saveAllTodos(all) {
     localStorage.setItem(TODOS_KEY, JSON.stringify(all));
@@ -798,6 +827,7 @@
     const empty = document.getElementById("todoEmpty");
     const count = document.getElementById("todoCount");
     list.innerHTML = "";
+    document.getElementById("todoMsg").textContent = "";
 
     const pending = todos.filter(t => !t.done).length;
     count.textContent = pending + " pendiente" + (pending === 1 ? "" : "s") + " de " + todos.length;
@@ -900,7 +930,7 @@
     // así que completarlas es su forma de liberar espacio.
     const pendingCount = todos.filter(t => !t.done).length;
     if (restrictAsChild && pendingCount >= MAX_CHILD_TODOS) {
-      document.getElementById("todoCount").textContent =
+      document.getElementById("todoMsg").textContent =
         "Límite de " + MAX_CHILD_TODOS + " tareas pendientes alcanzado. Completa alguna antes de añadir más.";
       return;
     }
