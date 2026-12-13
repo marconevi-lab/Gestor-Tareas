@@ -476,6 +476,34 @@
     localStorage.setItem(USERS_KEY, JSON.stringify(users));
   }
 
+  // Migración desde el formato anterior: los usuarios eran un objeto
+  // { correo: usuario } y las tareas se guardaban por correo en vez de por id.
+  function migrateLegacyData() {
+    const raw = localStorage.getItem(USERS_KEY);
+    if (!raw) return;
+    const stored = JSON.parse(raw);
+    if (Array.isArray(stored)) return;
+
+    const todosRaw = localStorage.getItem(TODOS_KEY);
+    const oldTodos = todosRaw ? JSON.parse(todosRaw) : {};
+    const newTodos = {};
+    const users = Object.entries(stored).map(([email, u]) => {
+      const id = makeId();
+      if (oldTodos[email]) newTodos[id] = oldTodos[email];
+      return { ...u, id, email, logins: u.logins || 0 };
+    });
+
+    saveUsers(users);
+    localStorage.setItem(TODOS_KEY, JSON.stringify(newTodos));
+  }
+  migrateLegacyData();
+
+  // Dos cuentas con el mismo correo no pueden tener la misma contraseña:
+  // si no, el login no sabría a cuál de las dos entrar.
+  function credentialsTaken(users, email, password, exceptId) {
+    return users.some(u => u.id !== exceptId && u.email === email && u.password === password);
+  }
+
   const loginCard = document.getElementById("loginCard");
   const registerCard = document.getElementById("registerCard");
   const dashboardCard = document.getElementById("dashboardCard");
@@ -510,6 +538,12 @@
     // puede reutilizar el correo de su padre/madre para quedar sincronizada con él.
     if (accountType === "adulto" && users.some(u => u.email === email && u.accountType === "adulto")) {
       msg.textContent = "Ya existe una cuenta de adulto con ese correo.";
+      msg.className = "msg err";
+      return;
+    }
+
+    if (credentialsTaken(users, email, password)) {
+      msg.textContent = "Ya hay otra cuenta con ese correo y esa contraseña. Elige una contraseña distinta.";
       msg.className = "msg err";
       return;
     }
@@ -713,6 +747,11 @@
       msg.className = "msg err";
       return;
     }
+    if (credentialsTaken(users, user.email, next, user.id)) {
+      msg.textContent = "Otra cuenta con tu correo ya usa esa contraseña. Elige una distinta.";
+      msg.className = "msg err";
+      return;
+    }
 
     user.password = next;
     saveUsers(users);
@@ -800,7 +839,13 @@
         editInput.focus();
         editInput.select();
 
+        // Evita que el blur que se dispara al quitar el input (p.ej. tras
+        // Escape) guarde el cambio o vuelva a renderizar por segunda vez.
+        let finished = false;
+
         function saveEdit() {
+          if (finished) return;
+          finished = true;
           const newText = editInput.value.trim();
           if (newText) {
             const current = getMyTodos();
@@ -812,7 +857,10 @@
         editInput.addEventListener("blur", saveEdit);
         editInput.addEventListener("keydown", (ev) => {
           if (ev.key === "Enter") editInput.blur();
-          if (ev.key === "Escape") renderTodos();
+          if (ev.key === "Escape") {
+            finished = true;
+            renderTodos();
+          }
         });
       });
 
@@ -848,9 +896,12 @@
     const todos = getMyTodos();
     const restrictAsChild = currentIsChild && !viewingChildId;
 
-    if (restrictAsChild && todos.length >= MAX_CHILD_TODOS) {
+    // El límite cuenta solo las pendientes: el niño/a no puede borrar tareas,
+    // así que completarlas es su forma de liberar espacio.
+    const pendingCount = todos.filter(t => !t.done).length;
+    if (restrictAsChild && pendingCount >= MAX_CHILD_TODOS) {
       document.getElementById("todoCount").textContent =
-        "Límite de " + MAX_CHILD_TODOS + " tareas alcanzado. Completa alguna antes de añadir más.";
+        "Límite de " + MAX_CHILD_TODOS + " tareas pendientes alcanzado. Completa alguna antes de añadir más.";
       return;
     }
 
