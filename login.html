@@ -300,6 +300,7 @@
   }
   .kids-list li .kid-name { font-weight: 600; color: #1e293b; }
   .kids-list li .kid-email { color: #94a3b8; font-size: 12px; display: block; }
+  .kid-actions { display: flex; gap: 6px; flex-shrink: 0; }
   .kids-list li button {
     width: auto;
     padding: 7px 12px;
@@ -307,6 +308,12 @@
     margin: 0;
     flex-shrink: 0;
   }
+  .kids-list li button.danger {
+    background: #fff;
+    color: #dc2626;
+    border: 1px solid #fecaca;
+  }
+  .kids-list li button.danger:hover { background: #fef2f2; }
 
   /* Cambiar contraseña */
   .section-divider {
@@ -447,16 +454,23 @@
   const TODOS_KEY = "demoTodos";
   const MAX_CHILD_TODOS = 5;
   let currentEmail = null;
+  let currentUserId = null;
   let currentIsChild = false;
-  let viewingChildEmail = null;
+  let viewingChildId = null;
 
-  function activeEmail() {
-    return viewingChildEmail || currentEmail;
+  function activeId() {
+    return viewingChildId || currentUserId;
   }
 
+  function makeId() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  }
+
+  // Los usuarios se guardan como lista: varias cuentas (p.ej. padre e hijo/a)
+  // pueden compartir el mismo correo, cada una con su propio id.
   function getUsers() {
     const raw = localStorage.getItem(USERS_KEY);
-    return raw ? JSON.parse(raw) : {};
+    return raw ? JSON.parse(raw) : [];
   }
   function saveUsers(users) {
     localStorage.setItem(USERS_KEY, JSON.stringify(users));
@@ -491,13 +505,16 @@
     const accountType = document.querySelector('input[name="accountType"]:checked').value;
 
     const users = getUsers();
-    if (users[email]) {
-      msg.textContent = "Ya existe una cuenta con ese correo.";
+
+    // Solo las cuentas de adulto necesitan un correo único: una de niño/a
+    // puede reutilizar el correo de su padre/madre para quedar sincronizada con él.
+    if (accountType === "adulto" && users.some(u => u.email === email && u.accountType === "adulto")) {
+      msg.textContent = "Ya existe una cuenta de adulto con ese correo.";
       msg.className = "msg err";
       return;
     }
 
-    users[email] = { name, password, accountType, createdAt: Date.now(), logins: 0 };
+    users.push({ id: makeId(), name, email, password, accountType, createdAt: Date.now(), logins: 0 });
     saveUsers(users);
 
     msg.textContent = "Cuenta creada. Ya puedes iniciar sesión.";
@@ -517,26 +534,27 @@
     const msg = document.getElementById("loginMsg");
 
     const users = getUsers();
-    const user = users[email];
+    const user = users.find(u => u.email === email && u.password === password);
 
-    if (user && user.password === password) {
+    if (user) {
       user.logins = (user.logins || 0) + 1;
       saveUsers(users);
       msg.textContent = "";
-      enterDashboard(email, user);
+      enterDashboard(user);
     } else {
       msg.textContent = "Correo o contraseña incorrectos.";
       msg.className = "msg err";
     }
   });
 
-  function enterDashboard(email, user) {
-    currentEmail = email;
-    viewingChildEmail = null;
-    const name = user.name || email.split("@")[0];
+  function enterDashboard(user) {
+    currentEmail = user.email;
+    currentUserId = user.id;
+    viewingChildId = null;
+    const name = user.name || user.email.split("@")[0];
     document.getElementById("avatarInitial").textContent = name.charAt(0).toUpperCase();
     document.getElementById("welcomeName").textContent = "¡Hola, " + name + "!";
-    document.getElementById("welcomeEmail").textContent = email;
+    document.getElementById("welcomeEmail").textContent = user.email;
 
     currentIsChild = user.accountType === "nino";
     document.getElementById("childBadge").classList.toggle("hidden", !currentIsChild);
@@ -564,18 +582,19 @@
   document.getElementById("logoutBtn").addEventListener("click", function () {
     document.getElementById("loginForm").reset();
     currentEmail = null;
-    viewingChildEmail = null;
+    currentUserId = null;
+    viewingChildId = null;
     showCard(loginCard);
   });
 
-  // Vista de adulto: cuentas de niño/a y sus tareas
+  // Vista de adulto: cuentas de niño/a sincronizadas por correo (mismo correo que el adulto)
   function renderKidsList() {
     const users = getUsers();
     const list = document.getElementById("kidsList");
     const empty = document.getElementById("kidsEmpty");
     list.innerHTML = "";
 
-    const kids = Object.entries(users).filter(([, u]) => u.accountType === "nino");
+    const kids = users.filter(u => u.accountType === "nino" && u.email === currentEmail);
 
     if (kids.length === 0) {
       empty.classList.remove("hidden");
@@ -583,39 +602,72 @@
     }
     empty.classList.add("hidden");
 
-    kids.forEach(([kidEmail, kidUser]) => {
+    kids.forEach((kidUser) => {
       const li = document.createElement("li");
 
       const info = document.createElement("div");
       const nameEl = document.createElement("span");
       nameEl.className = "kid-name";
-      nameEl.textContent = kidUser.name || kidEmail;
+      nameEl.textContent = kidUser.name || kidUser.email;
       const emailEl = document.createElement("span");
       emailEl.className = "kid-email";
-      emailEl.textContent = kidEmail;
+      emailEl.textContent = kidUser.email;
       info.appendChild(nameEl);
       info.appendChild(emailEl);
+
+      const actions = document.createElement("div");
+      actions.className = "kid-actions";
 
       const viewBtn = document.createElement("button");
       viewBtn.type = "button";
       viewBtn.textContent = "Ver tareas";
       viewBtn.addEventListener("click", () => {
-        viewingChildEmail = kidEmail;
+        viewingChildId = kidUser.id;
         document.getElementById("todoHeading").textContent =
-          "Tareas de " + (kidUser.name || kidEmail) + " 👶";
+          "Tareas de " + (kidUser.name || kidUser.email) + " 👶";
         document.getElementById("backToMyTodos").classList.remove("hidden");
         document.getElementById("todoSort").value = "recent";
         renderTodos();
       });
 
+      const deleteBtn = document.createElement("button");
+      deleteBtn.type = "button";
+      deleteBtn.className = "danger";
+      deleteBtn.textContent = "Eliminar";
+      deleteBtn.addEventListener("click", () => {
+        const ok = confirm(
+          "¿Eliminar la cuenta de " + (kidUser.name || kidUser.email) + "? Se borrarán también sus tareas."
+        );
+        if (!ok) return;
+
+        saveUsers(getUsers().filter(u => u.id !== kidUser.id));
+
+        const allTodos = getAllTodos();
+        delete allTodos[kidUser.id];
+        saveAllTodos(allTodos);
+
+        if (viewingChildId === kidUser.id) {
+          viewingChildId = null;
+          document.getElementById("todoHeading").textContent = "Mis tareas";
+          document.getElementById("backToMyTodos").classList.add("hidden");
+          document.getElementById("todoSort").value = "recent";
+          renderTodos();
+        }
+
+        renderKidsList();
+      });
+
+      actions.appendChild(viewBtn);
+      actions.appendChild(deleteBtn);
+
       li.appendChild(info);
-      li.appendChild(viewBtn);
+      li.appendChild(actions);
       list.appendChild(li);
     });
   }
 
   document.getElementById("backToMyTodos").addEventListener("click", function () {
-    viewingChildEmail = null;
+    viewingChildId = null;
     document.getElementById("todoHeading").textContent = "Mis tareas";
     this.classList.add("hidden");
     document.getElementById("todoSort").value = "recent";
@@ -644,7 +696,7 @@
     const msg = document.getElementById("changePassMsg");
 
     const users = getUsers();
-    const user = users[currentEmail];
+    const user = users.find(u => u.id === currentUserId);
 
     if (current !== user.password) {
       msg.textContent = "La contraseña actual no es correcta.";
@@ -679,11 +731,11 @@
   }
   function getMyTodos() {
     const all = getAllTodos();
-    return all[activeEmail()] || [];
+    return all[activeId()] || [];
   }
   function saveMyTodos(todos) {
     const all = getAllTodos();
-    all[activeEmail()] = todos;
+    all[activeId()] = todos;
     saveAllTodos(all);
   }
 
@@ -768,7 +820,7 @@
       li.appendChild(span);
       li.appendChild(editBtn);
 
-      const restrictAsChild = currentIsChild && !viewingChildEmail;
+      const restrictAsChild = currentIsChild && !viewingChildId;
       if (!restrictAsChild) {
         const del = document.createElement("button");
         del.type = "button";
@@ -794,7 +846,7 @@
     if (!text) return;
 
     const todos = getMyTodos();
-    const restrictAsChild = currentIsChild && !viewingChildEmail;
+    const restrictAsChild = currentIsChild && !viewingChildId;
 
     if (restrictAsChild && todos.length >= MAX_CHILD_TODOS) {
       document.getElementById("todoCount").textContent =
